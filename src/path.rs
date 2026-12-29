@@ -1,3 +1,6 @@
+use crate::error::{invalid_path, with_context};
+use std::env::VarError;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// Retrieves the user's home directory from the `$HOME` environment variable.
@@ -6,20 +9,29 @@ use std::path::{Path, PathBuf};
 ///
 /// Path to the user's home directory.
 ///
-/// # Panics
+/// # Errors
 ///
-/// If the `$HOME` environment variable is not set.
+/// Returns an error if the `$HOME` environment variable is not set or is not valid Unicode.
 ///
 /// # Example
 ///
 /// ```
 /// use file_io::get_home;
 ///
-/// let home: String = get_home();
+/// let home: String = get_home()?;
+/// # Ok::<(), std::io::Error>(())
 /// ```
-#[must_use]
-pub fn get_home() -> String {
-    std::env::var("HOME").expect("HOME environment variable is not set.")
+pub fn get_home() -> io::Result<String> {
+    std::env::var("HOME").map_err(|e| {
+        let kind = match e {
+            VarError::NotPresent => io::ErrorKind::NotFound,
+            VarError::NotUnicode(_) => io::ErrorKind::InvalidData,
+        };
+        io::Error::new(
+            kind,
+            format!("Failed to read the HOME environment variable: {e}"),
+        )
+    })
 }
 
 /// Get the current working directory.
@@ -28,9 +40,9 @@ pub fn get_home() -> String {
 ///
 /// Current working directory.
 ///
-/// # Panics
+/// # Errors
 ///
-/// If the current directory cannot be determined.
+/// Returns an error if the current directory cannot be determined.
 ///
 /// # Example
 ///
@@ -38,11 +50,12 @@ pub fn get_home() -> String {
 /// use file_io::get_cwd;
 /// use std::path::PathBuf;
 ///
-/// let cwd: PathBuf = get_cwd();
+/// let cwd: PathBuf = get_cwd()?;
+/// # Ok::<(), std::io::Error>(())
 /// ```
-#[must_use]
-pub fn get_cwd() -> PathBuf {
-    std::env::current_dir().expect("Failed to get the current working directory.")
+pub fn get_cwd() -> io::Result<PathBuf> {
+    std::env::current_dir()
+        .map_err(|e| with_context(e, "Failed to get the current working directory"))
 }
 
 /// Get the last component of a path (file or folder name).
@@ -55,9 +68,9 @@ pub fn get_cwd() -> PathBuf {
 ///
 /// The last component of the path.
 ///
-/// # Panics
+/// # Errors
 ///
-/// If the last path component cannot be determined.
+/// Returns an error if the last path component cannot be determined.
 ///
 /// # Examples
 ///
@@ -66,8 +79,9 @@ pub fn get_cwd() -> PathBuf {
 /// ```
 /// use file_io::get_last_path_component;
 ///
-/// let name = get_last_path_component("/some/path/to/file.txt");
+/// let name = get_last_path_component("/some/path/to/file.txt")?;
 /// assert_eq!(name, "file.txt");
+/// # Ok::<(), std::io::Error>(())
 /// ```
 ///
 /// ## Folder path
@@ -75,15 +89,21 @@ pub fn get_cwd() -> PathBuf {
 /// ```
 /// use file_io::get_last_path_component;
 ///
-/// let name = get_last_path_component("some/path/to/folder");
+/// let name = get_last_path_component("some/path/to/folder")?;
 /// assert_eq!(name, "folder");
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn get_last_path_component<P: AsRef<Path>>(path: P) -> String {
-    path.as_ref()
-        .components()
+pub fn get_last_path_component<P: AsRef<Path>>(path: P) -> io::Result<String> {
+    let path = path.as_ref();
+    path.components()
         .next_back()
         .map(|comp| comp.as_os_str().to_string_lossy().into_owned())
-        .unwrap()
+        .ok_or_else(|| {
+            invalid_path(format!(
+                "Failed to get the last component of '{}'",
+                path.display()
+            ))
+        })
 }
 
 /// Get the file name (including any extension).
@@ -96,24 +116,30 @@ pub fn get_last_path_component<P: AsRef<Path>>(path: P) -> String {
 ///
 /// The file name (including any extension).
 ///
-/// # Panics
+/// # Errors
 ///
-/// If the file name cannot be determined.
+/// Returns an error if the file name cannot be determined.
 ///
 /// # Example
 ///
 /// ```
 /// use file_io::get_file_name;
 ///
-/// let file_name = get_file_name("/some/path/to/file.txt");
+/// let file_name = get_file_name("/some/path/to/file.txt")?;
 /// assert_eq!(file_name, "file.txt");
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn get_file_name<P: AsRef<Path>>(path: P) -> String {
-    path.as_ref()
-        .file_name()
+pub fn get_file_name<P: AsRef<Path>>(path: P) -> io::Result<String> {
+    let path = path.as_ref();
+    path.file_name()
         .and_then(|s| s.to_str())
         .map(String::from)
-        .expect("Failed to get the file name.")
+        .ok_or_else(|| {
+            invalid_path(format!(
+                "Failed to get the file name of '{}'",
+                path.display()
+            ))
+        })
 }
 
 /// Get the file stem (i.e. file name without its extension).
@@ -126,24 +152,30 @@ pub fn get_file_name<P: AsRef<Path>>(path: P) -> String {
 ///
 /// The file stem (i.e. the file name without its extension).
 ///
-/// # Panics
+/// # Errors
 ///
-/// If the file stem cannot be determined.
+/// Returns an error if the file stem cannot be determined.
 ///
 /// # Example
 ///
 /// ```
 /// use file_io::get_file_stem;
 ///
-/// let file_stem = get_file_stem("/some/path/to/file.txt");
+/// let file_stem = get_file_stem("/some/path/to/file.txt")?;
 /// assert_eq!(file_stem, "file");
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn get_file_stem<P: AsRef<Path>>(path: P) -> String {
-    path.as_ref()
-        .file_stem()
+pub fn get_file_stem<P: AsRef<Path>>(path: P) -> io::Result<String> {
+    let path = path.as_ref();
+    path.file_stem()
         .and_then(|s| s.to_str())
         .map(String::from)
-        .expect("Failed to get the file stem.")
+        .ok_or_else(|| {
+            invalid_path(format!(
+                "Failed to get the file stem of '{}'",
+                path.display()
+            ))
+        })
 }
 
 /// Get the file extension.
@@ -217,7 +249,7 @@ mod tests {
     #[test]
     fn test_get_home() {
         with_var("HOME", Some("/tmp/test_home"), || {
-            let home = get_home();
+            let home = get_home().unwrap();
             assert_eq!(home, "/tmp/test_home");
         });
     }
@@ -225,108 +257,129 @@ mod tests {
     #[test]
     #[serial]
     fn test_get_cwd() {
-        assert_eq!(get_last_path_component(get_cwd()), "file_io");
+        assert_eq!(
+            get_last_path_component(get_cwd().unwrap()).unwrap(),
+            "file_io"
+        );
     }
 
     #[test]
     fn test_get_last_path_component_str() {
         assert_eq!(
-            get_last_path_component("/some/path/to/file.txt"),
+            get_last_path_component("/some/path/to/file.txt").unwrap(),
             "file.txt"
         );
-        assert_eq!(get_last_path_component("some/path/to/file.txt"), "file.txt");
-        assert_eq!(get_last_path_component("/some/path/to/folder/"), "folder");
-        assert_eq!(get_last_path_component("/some/path/to/folder"), "folder");
-        assert_eq!(get_last_path_component("some/path/to/folder/"), "folder");
-        assert_eq!(get_last_path_component("some/path/to/folder"), "folder");
-        assert_eq!(get_last_path_component("/file.txt"), "file.txt");
-        assert_eq!(get_last_path_component("file.txt"), "file.txt");
-        assert_eq!(get_last_path_component("/folder/"), "folder");
-        assert_eq!(get_last_path_component("/folder"), "folder");
-        assert_eq!(get_last_path_component("folder/"), "folder");
-        assert_eq!(get_last_path_component("folder"), "folder");
+        assert_eq!(
+            get_last_path_component("some/path/to/file.txt").unwrap(),
+            "file.txt"
+        );
+        assert_eq!(
+            get_last_path_component("/some/path/to/folder/").unwrap(),
+            "folder"
+        );
+        assert_eq!(
+            get_last_path_component("/some/path/to/folder").unwrap(),
+            "folder"
+        );
+        assert_eq!(
+            get_last_path_component("some/path/to/folder/").unwrap(),
+            "folder"
+        );
+        assert_eq!(
+            get_last_path_component("some/path/to/folder").unwrap(),
+            "folder"
+        );
+        assert_eq!(get_last_path_component("/file.txt").unwrap(), "file.txt");
+        assert_eq!(get_last_path_component("file.txt").unwrap(), "file.txt");
+        assert_eq!(get_last_path_component("/folder/").unwrap(), "folder");
+        assert_eq!(get_last_path_component("/folder").unwrap(), "folder");
+        assert_eq!(get_last_path_component("folder/").unwrap(), "folder");
+        assert_eq!(get_last_path_component("folder").unwrap(), "folder");
     }
 
     #[test]
     fn test_get_last_path_component_other_type_spot_checks() {
         // Spot check with `String`.
         assert_eq!(
-            get_last_path_component(String::from("/some/path/to/file.txt")),
+            get_last_path_component(String::from("/some/path/to/file.txt")).unwrap(),
             "file.txt"
         );
 
         // Spot check with `Path`.
         assert_eq!(
-            get_last_path_component(Path::new("/some/path/to/file.txt")),
+            get_last_path_component(Path::new("/some/path/to/file.txt")).unwrap(),
             "file.txt"
         );
 
         // Spot check with `PathBuf`.
         assert_eq!(
-            get_last_path_component(PathBuf::from("/some/path/to/file.txt")),
+            get_last_path_component(PathBuf::from("/some/path/to/file.txt")).unwrap(),
             "file.txt"
         );
     }
 
     #[test]
     fn test_get_file_name_str() {
-        assert_eq!(get_file_name("/some/path/to/file.txt"), "file.txt");
-        assert_eq!(get_file_name("some/path/to/file.txt"), "file.txt");
-        assert_eq!(get_file_name("/file.txt"), "file.txt");
-        assert_eq!(get_file_name("file.txt"), "file.txt");
-        assert_eq!(get_file_name("/some/path/to/file"), "file");
-        assert_eq!(get_file_name("some/path/to/file"), "file");
-        assert_eq!(get_file_name("/file"), "file");
-        assert_eq!(get_file_name("file"), "file");
+        assert_eq!(get_file_name("/some/path/to/file.txt").unwrap(), "file.txt");
+        assert_eq!(get_file_name("some/path/to/file.txt").unwrap(), "file.txt");
+        assert_eq!(get_file_name("/file.txt").unwrap(), "file.txt");
+        assert_eq!(get_file_name("file.txt").unwrap(), "file.txt");
+        assert_eq!(get_file_name("/some/path/to/file").unwrap(), "file");
+        assert_eq!(get_file_name("some/path/to/file").unwrap(), "file");
+        assert_eq!(get_file_name("/file").unwrap(), "file");
+        assert_eq!(get_file_name("file").unwrap(), "file");
     }
 
     #[test]
     fn test_get_file_name_other_type_spot_checks() {
         // Spot check with `String`.
         assert_eq!(
-            get_file_name(String::from("/some/path/to/file.txt")),
+            get_file_name(String::from("/some/path/to/file.txt")).unwrap(),
             "file.txt"
         );
 
         // Spot check with `Path`.
         assert_eq!(
-            get_file_name(Path::new("/some/path/to/file.txt")),
+            get_file_name(Path::new("/some/path/to/file.txt")).unwrap(),
             "file.txt"
         );
 
         // Spot check with `PathBuf`.
         assert_eq!(
-            get_file_name(PathBuf::from("/some/path/to/file.txt")),
+            get_file_name(PathBuf::from("/some/path/to/file.txt")).unwrap(),
             "file.txt"
         );
     }
 
     #[test]
     fn test_get_file_stem_str() {
-        assert_eq!(get_file_stem("/some/path/to/file.txt"), "file");
-        assert_eq!(get_file_stem("some/path/to/file.txt"), "file");
-        assert_eq!(get_file_stem("/file.txt"), "file");
-        assert_eq!(get_file_stem("file.txt"), "file");
-        assert_eq!(get_file_stem("/some/path/to/file"), "file");
-        assert_eq!(get_file_stem("some/path/to/file"), "file");
-        assert_eq!(get_file_stem("/file"), "file");
-        assert_eq!(get_file_stem("file"), "file");
+        assert_eq!(get_file_stem("/some/path/to/file.txt").unwrap(), "file");
+        assert_eq!(get_file_stem("some/path/to/file.txt").unwrap(), "file");
+        assert_eq!(get_file_stem("/file.txt").unwrap(), "file");
+        assert_eq!(get_file_stem("file.txt").unwrap(), "file");
+        assert_eq!(get_file_stem("/some/path/to/file").unwrap(), "file");
+        assert_eq!(get_file_stem("some/path/to/file").unwrap(), "file");
+        assert_eq!(get_file_stem("/file").unwrap(), "file");
+        assert_eq!(get_file_stem("file").unwrap(), "file");
     }
 
     #[test]
     fn test_get_file_stem_other_type_spot_checks() {
         // Spot check with `String`.
         assert_eq!(
-            get_file_stem(String::from("/some/path/to/file.txt")),
+            get_file_stem(String::from("/some/path/to/file.txt")).unwrap(),
             "file"
         );
 
         // Spot check with `Path`.
-        assert_eq!(get_file_stem(Path::new("/some/path/to/file.txt")), "file");
+        assert_eq!(
+            get_file_stem(Path::new("/some/path/to/file.txt")).unwrap(),
+            "file"
+        );
 
         // Spot check with `PathBuf`.
         assert_eq!(
-            get_file_stem(PathBuf::from("/some/path/to/file.txt")),
+            get_file_stem(PathBuf::from("/some/path/to/file.txt")).unwrap(),
             "file"
         );
     }
@@ -388,5 +441,23 @@ mod tests {
             path_buf_output.to_str().unwrap(),
             "folder/subfolder/file.txt"
         );
+    }
+
+    #[test]
+    fn test_get_home_not_set() {
+        with_var("HOME", None::<&str>, || {
+            assert_eq!(get_home().unwrap_err().kind(), io::ErrorKind::NotFound);
+        });
+    }
+
+    #[test]
+    fn test_path_component_errors() {
+        for error in [
+            get_last_path_component("").unwrap_err(),
+            get_file_name("/").unwrap_err(),
+            get_file_stem("/").unwrap_err(),
+        ] {
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+        }
     }
 }

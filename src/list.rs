@@ -1,3 +1,5 @@
+use crate::error::with_context;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// Lists the contents of a folder at the specified path.
@@ -11,9 +13,10 @@ use std::path::{Path, PathBuf};
 /// Paths of the files and folders in the specified directory (in alphabetical order). Note that
 /// folders are included in the list, but their contents are not recursively listed.
 ///
-/// # Panics
+/// # Errors
 ///
-/// If the provided path is not a folder or if an error occurs while reading the folder.
+/// Returns an error if the provided path is not a folder or if an error occurs while reading
+/// the folder.
 ///
 /// # Examples
 ///
@@ -23,12 +26,13 @@ use std::path::{Path, PathBuf};
 /// use file_io::list_folder_contents;
 /// use std::path::PathBuf;
 ///     
-/// let contents: Vec<PathBuf> = list_folder_contents(".vscode");
+/// let contents: Vec<PathBuf> = list_folder_contents(".vscode")?;
 ///
 /// assert_eq!(
 ///     contents,
 ///     vec![PathBuf::from(".vscode/extensions.json"), PathBuf::from(".vscode/settings.json")]
 /// );
+/// # Ok::<(), std::io::Error>(())
 /// ```
 ///
 /// ## Using a `Path` reference
@@ -37,37 +41,31 @@ use std::path::{Path, PathBuf};
 /// use file_io::list_folder_contents;
 /// use std::path::{Path, PathBuf};
 ///
-/// let contents: Vec<PathBuf> = list_folder_contents(Path::new(".vscode"));
+/// let contents: Vec<PathBuf> = list_folder_contents(Path::new(".vscode"))?;
 ///
 /// assert_eq!(
 ///    contents,
 ///    vec![PathBuf::from(".vscode/extensions.json"), PathBuf::from(".vscode/settings.json")]
 /// );
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn list_folder_contents<P: AsRef<Path>>(path: P) -> Vec<PathBuf> {
+pub fn list_folder_contents<P: AsRef<Path>>(path: P) -> io::Result<Vec<PathBuf>> {
     // Convert the input path to a Path reference.
     let path = path.as_ref();
 
-    // Ensure the path is a folder.
-    assert!(
-        path.is_dir(),
-        "The provided path is not a folder: {}",
-        path.display()
-    );
-
     // Read the folder entries into a vector.
-    let mut entries = match std::fs::read_dir(path) {
-        Ok(entries) => entries
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .collect::<Vec<PathBuf>>(),
-        Err(e) => panic!("Failed to read directory '{}': {e}", path.display()),
-    };
+    let mut entries = std::fs::read_dir(path)
+        .and_then(|entries| {
+            entries
+                .map(|entry| entry.map(|e| e.path()))
+                .collect::<io::Result<Vec<PathBuf>>>()
+        })
+        .map_err(|e| with_context(e, &format!("Failed to read folder '{}'", path.display())))?;
 
     // Sort the entries alphabetically.
     entries.sort();
 
-    entries
+    Ok(entries)
 }
 
 #[cfg(test)]
@@ -86,12 +84,12 @@ mod tests {
         let temp_dir_path = get_temp_dir_path(&temp_dir);
 
         // Create some test files and folders.
-        save_string_to_file("Content 1", temp_dir_path.join("file1.txt"));
-        save_string_to_file("Content 2", temp_dir_path.join("file2.txt"));
-        save_string_to_file("Content 3", temp_dir_path.join("subfolder/file3.txt"));
+        save_string_to_file("Content 1", temp_dir_path.join("file1.txt")).unwrap();
+        save_string_to_file("Content 2", temp_dir_path.join("file2.txt")).unwrap();
+        save_string_to_file("Content 3", temp_dir_path.join("subfolder/file3.txt")).unwrap();
 
         // List the contents of the temporary directory.
-        let contents = list_folder_contents(&temp_dir_path);
+        let contents = list_folder_contents(&temp_dir_path).unwrap();
 
         // Check that the contents are as expected.
         assert_eq!(
@@ -102,5 +100,16 @@ mod tests {
                 temp_dir_path.join("subfolder")
             ]
         );
+    }
+
+    #[test]
+    fn test_list_folder_contents_errors() {
+        let temp_dir = tempdir().unwrap();
+        let file_path = temp_dir.path().join("file.txt");
+        save_string_to_file("", &file_path).unwrap();
+        let error = list_folder_contents(&file_path).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotADirectory);
+        let error = list_folder_contents(temp_dir.path().join("missing")).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
     }
 }

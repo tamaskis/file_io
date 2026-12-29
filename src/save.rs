@@ -1,4 +1,6 @@
 use crate::create::create_folder_for_file;
+use crate::error::with_context;
+use std::io;
 use std::path::Path;
 
 /// Saves a string to a file at the specified path.
@@ -9,9 +11,9 @@ use std::path::Path;
 /// * `path` - The path where the file should be saved (can be a `&str`, [`String`], [`Path`], or
 ///   [`std::path::PathBuf`]).
 ///
-/// # Panics
+/// # Errors
 ///
-/// If some error is encountered while creating the file or writing to it.
+/// Returns an error if some error is encountered while creating the file or writing to it.
 ///
 /// # Note
 ///
@@ -27,7 +29,8 @@ use std::path::Path;
 /// let content: &str = "Hello, world!";
 /// let path: &str = "folder/subfolder_11/file_6.txt";
 ///
-/// save_string_to_file(content, path);
+/// save_string_to_file(content, path)?;
+/// # Ok::<(), std::io::Error>(())
 /// ```
 ///
 /// ## Using a `Path` reference
@@ -39,11 +42,12 @@ use std::path::Path;
 /// let content: &str = "Hello, world!";
 /// let path: &Path = Path::new("folder/subfolder_12/file_7.txt");
 ///
-/// save_string_to_file(content, path);
+/// save_string_to_file(content, path)?;
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn save_string_to_file<P: AsRef<Path>>(content: &str, path: P) {
+pub fn save_string_to_file<P: AsRef<Path>>(content: &str, path: P) -> io::Result<()> {
     let path = path.as_ref();
-    create_folder_for_file(path);
+    create_folder_for_file(path)?;
     std::fs::write(path, content)
-        .unwrap_or_else(|_| panic!("Failed to write to file '{}'.", path.display()));
+        .map_err(|e| with_context(e, &format!("Failed to write to file '{}'", path.display())))
 }

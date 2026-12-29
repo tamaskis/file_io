@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+1. **Breaking:** Functions that previously panicked on failure now return a `std::io::Result`. The error preserves the underlying `ErrorKind`, and its message includes the path and the underlying error.
+1. **Breaking:** `copy_folder` and `list_folder_contents` now return an error if a folder entry cannot be read (previously, unreadable entries were silently skipped). As a result, `copy_folder` now fails if the source folder does not exist.
+1. Added `CdGuard::restore` to restore the original directory explicitly and handle any error.
+1. Dropping a `CdGuard` still panics if the original directory cannot be restored, but it now prints a warning to `stderr` instead if the thread is already panicking (previously, this aborted the process).
+1. `replace_str_in_files` now includes the underlying error in the warnings it prints to `stderr`.
+
 ## 0.1.12
 
 1. Updated `walkdir` dependency from `2.5.0` to `3.1.1`.

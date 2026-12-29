@@ -1,3 +1,5 @@
+use crate::error::with_context;
+use std::io;
 use std::path::Path;
 
 /// Loads the content of a file as a string.
@@ -11,9 +13,9 @@ use std::path::Path;
 ///
 /// The contents of the file as a string.
 ///
-/// # Panics
+/// # Errors
 ///
-/// If the file cannot be read.
+/// Returns an error if the file cannot be read.
 ///
 /// # Examples
 ///
@@ -27,13 +29,14 @@ use std::path::Path;
 /// let path: &str = "folder/subfolder_6/file_3.txt";
 ///
 /// // First, save the content to the file.
-/// save_string_to_file(content, path);
+/// save_string_to_file(content, path)?;
 ///
 /// // Now, load the content back from the file.
-/// let loaded_content = load_file_as_string(path);
+/// let loaded_content = load_file_as_string(path)?;
 ///
 /// // Verify that the loaded content matches the original content.
 /// assert_eq!(loaded_content, content);
+/// # Ok::<(), std::io::Error>(())
 /// ```
 ///
 /// ## Using a `Path` reference
@@ -47,18 +50,19 @@ use std::path::Path;
 /// let path: &Path = Path::new("folder/subfolder_7/file_4.txt");
 ///
 /// // First, save the content to the file.
-/// save_string_to_file(content, path);
+/// save_string_to_file(content, path)?;
 ///
 /// // Now, load the content back from the file.
-/// let loaded_content = load_file_as_string(path);
+/// let loaded_content = load_file_as_string(path)?;
 ///
 /// // Verify that the loaded content matches the original content.
 /// assert_eq!(loaded_content, content);
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn load_file_as_string<P: AsRef<Path>>(path: P) -> String {
+pub fn load_file_as_string<P: AsRef<Path>>(path: P) -> io::Result<String> {
     let path = path.as_ref();
     std::fs::read_to_string(path)
-        .unwrap_or_else(|_| panic!("Failed to read file at '{}'.", path.display()))
+        .map_err(|e| with_context(e, &format!("Failed to read file at '{}'", path.display())))
 }
 
 #[cfg(test)]
@@ -96,13 +100,25 @@ mod tests {
             let content = "Hello, world!";
 
             // Save the content to the file.
-            save_string_to_file(content, file_path);
+            save_string_to_file(content, file_path).unwrap();
 
             // Load the content from the file.
-            let loaded_content = load_file_as_string(file_path);
+            let loaded_content = load_file_as_string(file_path).unwrap();
 
             // Verify that the loaded content matches the original content.
             assert_eq!(loaded_content, content);
         }
+    }
+
+    #[test]
+    fn test_save_load_errors() {
+        let temp_dir = tempdir().unwrap();
+        let path = temp_dir.path().join("missing.txt");
+        let error = load_file_as_string(&path).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(error.to_string().contains(&path.display().to_string()));
+
+        // A folder cannot be written to as a file.
+        assert!(save_string_to_file("", temp_dir.path()).is_err());
     }
 }

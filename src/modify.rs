@@ -1,6 +1,6 @@
 use crate::load::load_file_as_string;
 use crate::save::save_string_to_file;
-use std::panic;
+use std::io;
 use std::path::Path;
 use walkdir::WalkDir;
 
@@ -13,9 +13,9 @@ use walkdir::WalkDir;
 /// * `old_string` - The substring to find and replace in all files.
 /// * `new_string` - The replacement string.
 ///
-/// # Panics
+/// # Errors
 ///
-/// If some error is encountered while reading from or writing to the file.
+/// Returns an error if some error is encountered while reading from or writing to the file.
 ///
 /// # Examples
 ///
@@ -28,14 +28,15 @@ use walkdir::WalkDir;
 /// let path: &str = "folder/subfolder_8/file_5.txt";
 ///
 /// // Create a file with some content.
-/// save_string_to_file("Hello, world!", path);
+/// save_string_to_file("Hello, world!", path)?;
 ///
 /// // Replace "Hello" with "Goodbye".
-/// replace_str_in_file(path, "Hello", "Goodbye");
+/// replace_str_in_file(path, "Hello", "Goodbye")?;
 ///
 /// // Verify that the content was replaced.
-/// let content = load_file_as_string(path);
+/// let content = load_file_as_string(path)?;
 /// assert_eq!(content, "Goodbye, world!");
+/// # Ok::<(), std::io::Error>(())
 /// ```
 ///
 /// ## Using a `Path` reference
@@ -48,24 +49,31 @@ use walkdir::WalkDir;
 /// let path: &Path = Path::new("folder/subfolder_8/file_6.txt");
 ///
 /// // Create a file with some content.
-/// save_string_to_file("Hello, world!", path);
+/// save_string_to_file("Hello, world!", path)?;
 ///
 /// // Replace "Hello" with "Goodbye".
-/// replace_str_in_file(path, "Hello", "Goodbye");
+/// replace_str_in_file(path, "Hello", "Goodbye")?;
 ///
 /// // Verify that the content was replaced.
-/// let content = load_file_as_string(path);
+/// let content = load_file_as_string(path)?;
 /// assert_eq!(content, "Goodbye, world!");
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn replace_str_in_file<P: AsRef<Path>>(path: P, old_string: &str, new_string: &str) {
+pub fn replace_str_in_file<P: AsRef<Path>>(
+    path: P,
+    old_string: &str,
+    new_string: &str,
+) -> io::Result<()> {
     // Load the file into a string.
-    let content = load_file_as_string(&path);
+    let content = load_file_as_string(&path)?;
 
     // Replace all instances of `old_string` with `new_string`.
     if content.contains(old_string) {
         let new_content = content.replace(old_string, new_string);
-        save_string_to_file(&new_content, path);
+        save_string_to_file(&new_content, path)?;
     }
+
+    Ok(())
 }
 
 /// Replaces all occurrences of a string in all files within a directory (including subdirectories).
@@ -79,8 +87,8 @@ pub fn replace_str_in_file<P: AsRef<Path>>(path: P, old_string: &str, new_string
 ///
 /// # Note
 ///
-/// This function will not panic if a single read/write fails (since this function may pull in
-/// private, inaccessible files). However, a warning will be printed to `stderr`.
+/// This function will not return an error if a single read/write fails (since this function may
+/// pull in private, inaccessible files). However, a warning will be printed to `stderr`.
 ///
 /// # Examples
 ///
@@ -101,15 +109,11 @@ pub fn replace_str_in_files<P: AsRef<Path>>(path: P, old_string: &str, new_strin
 
         // If the entry is a file, replace any instances of `old_string` with `new_string`.
         if entry_path.is_file() {
-            // We use `panic::catch_unwind` to handle any potential panics gracefully (since some
-            // folders could have private, inaccessible files).
-            let result =
-                panic::catch_unwind(|| replace_str_in_file(entry_path, old_string, new_string));
-
-            // If the replacement failed, print an error message to `stderr`.
-            if result.is_err() {
+            // If the replacement failed, print an error message to `stderr` and continue (since
+            // some folders could have private, inaccessible files).
+            if let Err(e) = replace_str_in_file(entry_path, old_string, new_string) {
                 eprintln!(
-                    "Failed to replace string in file '{}'.",
+                    "Failed to replace string in file '{}': {e}",
                     entry_path.display(),
                 );
             }
@@ -149,13 +153,13 @@ mod tests {
             let file_path = file_path.as_ref();
 
             // Create a file with some content.
-            save_string_to_file("Hello, world, hello, Hello!", file_path);
+            save_string_to_file("Hello, world, hello, Hello!", file_path).unwrap();
 
             // Replace "Hello" with "Goodbye".
-            replace_str_in_file(file_path, "Hello", "Goodbye");
+            replace_str_in_file(file_path, "Hello", "Goodbye").unwrap();
 
             // Verify that the content was replaced.
-            let content = load_file_as_string(file_path);
+            let content = load_file_as_string(file_path).unwrap();
             assert_eq!(content, "Goodbye, world, hello, Goodbye!");
         }
     }
@@ -208,23 +212,23 @@ mod tests {
             let file_3_path = file_3_path.as_ref();
 
             // Create files with known content.
-            save_string_to_file(file_1_contents, file_1_path);
-            save_string_to_file(file_2_contents, file_2_path);
-            save_string_to_file(file_3_contents, file_3_path);
+            save_string_to_file(file_1_contents, file_1_path).unwrap();
+            save_string_to_file(file_2_contents, file_2_path).unwrap();
+            save_string_to_file(file_3_contents, file_3_path).unwrap();
 
             // Run the replacement function.
             replace_str_in_files(&temp_dir_path, "foo", "bar");
 
             // Check that file 1 content changed.
-            let content1 = load_file_as_string(file_1_path);
+            let content1 = load_file_as_string(file_1_path).unwrap();
             assert_eq!(content1, "hello bar world");
 
             // Check that file 2 content changed.
-            let content2 = load_file_as_string(file_2_path);
+            let content2 = load_file_as_string(file_2_path).unwrap();
             assert_eq!(content2, "no bar here");
 
             // Check that file 3 content is unchanged.
-            let content3 = load_file_as_string(file_3_path);
+            let content3 = load_file_as_string(file_3_path).unwrap();
             assert_eq!(content3, "nothing to replace");
         }
     }
@@ -263,19 +267,39 @@ mod tests {
             let nested_file_path = nested_file_path.as_ref();
 
             // Create files in the root and nested directories.
-            save_string_to_file("replace me", root_file_path);
-            save_string_to_file("replace me too", nested_file_path);
+            save_string_to_file("replace me", root_file_path).unwrap();
+            save_string_to_file("replace me too", nested_file_path).unwrap();
 
             // Replace "replace" with "changed".
             replace_str_in_files(temp_dir.path(), "replace", "changed");
 
             // Check root file content.
-            let root_content = load_file_as_string(root_file_path);
+            let root_content = load_file_as_string(root_file_path).unwrap();
             assert_eq!(root_content, "changed me");
 
             // Check nested file content.
-            let nested_content = load_file_as_string(nested_file_path);
+            let nested_content = load_file_as_string(nested_file_path).unwrap();
             assert_eq!(nested_content, "changed me too");
         }
+    }
+
+    #[test]
+    fn test_replace_str_in_file_error() {
+        let temp_dir = tempdir().unwrap();
+        let error = replace_str_in_file(temp_dir.path().join("missing"), "a", "b").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn test_replace_str_in_files_continues_after_error() {
+        let temp_dir = tempdir().unwrap();
+        let text_path = temp_dir.path().join("b.txt");
+
+        // This file cannot be loaded as a string since it is not valid UTF-8.
+        std::fs::write(temp_dir.path().join("a.bin"), [0xff, 0xfe]).unwrap();
+        save_string_to_file("foo", &text_path).unwrap();
+
+        replace_str_in_files(temp_dir.path(), "foo", "bar");
+        assert_eq!(load_file_as_string(&text_path).unwrap(), "bar");
     }
 }
