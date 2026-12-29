@@ -10,7 +10,7 @@ use std::path::Path;
 /// * `prefix` - The prefix string to use for the current level of indentation.
 /// * `is_last` - A boolean indicating if this is the last entry at the current level.
 /// * `output` - The output stream to write the tree structure to.
-fn helper<W: std::io::Write>(path: &Path, prefix: String, is_last: bool, output: &mut W) {
+fn helper<W: std::io::Write>(path: &Path, prefix: &str, is_last: bool, output: &mut W) {
     // Get the name of the file or folder (i.e. the last component of the path).
     let name = get_last_path_component(path);
 
@@ -30,7 +30,7 @@ fn helper<W: std::io::Write>(path: &Path, prefix: String, is_last: bool, output:
         // Call the helper function recursively for each entry.
         for (i, entry) in entries.iter().enumerate() {
             let is_last = i == entries.len() - 1;
-            helper(entry, new_prefix.clone(), is_last, output);
+            helper(entry, &new_prefix, is_last, output);
         }
     }
 }
@@ -56,7 +56,7 @@ fn write_folder_tree<P: AsRef<Path>, W: std::io::Write>(path: P, output: &mut W)
     //  --> The first entry is the top-level path, so we don't need to print it again.
     for (i, entry) in entries.iter().enumerate() {
         let is_last = i == entries.len() - 1;
-        helper(entry, "".to_string(), is_last, output);
+        helper(entry, "", is_last, output);
     }
 }
 

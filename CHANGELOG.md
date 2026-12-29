@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.12
+
+1. Updated `walkdir` dependency from `2.5.0` to `3.1.1`.
+1. Removed unused `slab` dependency.
+1. Updated `serial_test` dev dependency from `3.2.0` to `4.0.1`.
+1. Updated `tempfile` dev dependency from `3.22.0` to `3.27.0`.
+1. Added `#[must_use]` to `get_home` and `get_cwd`.
+1. Paths in panic messages are no longer wrapped in an extra pair of double quotes.
+1. `list_folder_contents` now includes the underlying I/O error in its panic message when it fails to read a folder.
+1. Added `keywords` and `categories` to the package metadata.
+
 ## 0.1.11
 
 1. Updated `tempfile` dev dependency from `3.20.0` to `3.22.0`.

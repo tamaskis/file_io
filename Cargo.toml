@@ -1,23 +1,24 @@
 [package]
 name = "file-io"
-version = "0.1.11"
+version = "0.1.12"
 authors = ["Tamas Kis"]
 edition = "2024"
 description = "Easy interfaces for file i/o."
 documentation = "https://docs.rs/file-io"
 repository = "https://github.com/tamaskis/file_io"
 license = "MIT OR Apache-2.0"
+keywords = ["file", "filesystem", "folder", "io", "path"]
+categories = ["filesystem"]
 
 exclude = [".gitignore", ".github/", ".vscode/", "Cargo.lock", "book/"]
 
 [package.metadata.docs.rs]
-rustdoc-args = [ "--html-in-header", "src/docs-header.html" ]
+all-features = true
 
 [dependencies]
-walkdir = "2.5.0"
-slab = "0.4.11" # 0.4.10 is yanked
+walkdir = "3.1.1"
 
 [dev-dependencies]
-serial_test = "3.2.0"
+serial_test = "4.0.1"
 temp-env = "0.3.6"
-tempfile = "3.22.0"
+tempfile = "3.27.0"
