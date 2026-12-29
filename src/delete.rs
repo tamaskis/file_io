@@ -1,3 +1,5 @@
+use crate::error::with_context;
+use std::io;
 use std::path::Path;
 
 /// Deletes a folder at the specified path if it exists.
@@ -7,9 +9,9 @@ use std::path::Path;
 /// * `path` - The path to the folder to delete (can be a `&str`, [`String`], [`Path`], or
 ///   [`std::path::PathBuf`]).
 ///
-/// # Panics
+/// # Errors
 ///
-/// If some error is encountered while deleting the folder at `path`.
+/// Returns an error if some error is encountered while deleting the folder at `path`.
 ///
 /// # Examples
 ///
@@ -21,16 +23,17 @@ use std::path::Path;
 ///
 /// // Create a folder to delete later.
 /// let path: &str = "folder/subfolder_5";
-/// create_folder(path);
+/// create_folder(path)?;
 ///
 /// // Verify that the folder exists.
 /// assert!(Path::new(path).exists());
 ///
 /// // Now delete the folder.
-/// delete_folder(path);
+/// delete_folder(path)?;
 ///
 /// // Verify that the folder no longer exists.
 /// assert!(!Path::new(path).exists());
+/// # Ok::<(), std::io::Error>(())
 /// ```
 ///
 /// ## Using a `Path` reference
@@ -41,23 +44,29 @@ use std::path::Path;
 ///
 /// // Create a folder to delete later.
 /// let path: &Path = Path::new("folder/subfolder_5");
-/// create_folder(path);
+/// create_folder(path)?;
 ///
 /// // Verify that the folder exists.
 /// assert!(path.exists());
 ///
 /// // Now delete the folder.
-/// delete_folder(path);
+/// delete_folder(path)?;
 ///
 /// // Verify that the folder no longer exists.
 /// assert!(!path.exists());
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn delete_folder<P: AsRef<Path>>(path: P) {
+pub fn delete_folder<P: AsRef<Path>>(path: P) -> io::Result<()> {
     let path = path.as_ref();
     if path.exists() {
-        std::fs::remove_dir_all(path)
-            .unwrap_or_else(|_| panic!("Failed to delete folder at '{}'.", path.display()));
+        std::fs::remove_dir_all(path).map_err(|e| {
+            with_context(
+                e,
+                &format!("Failed to delete folder at '{}'", path.display()),
+            )
+        })?;
     }
+    Ok(())
 }
 
 /// Deletes a file at the specified path if it exists.
@@ -67,9 +76,9 @@ pub fn delete_folder<P: AsRef<Path>>(path: P) {
 /// * `path` - The path to the file to delete (can be a `&str`, [`String`], [`Path`], or
 ///   [`std::path::PathBuf`]).
 ///
-/// # Panics
+/// # Errors
 ///
-/// If some error is encountered while deleting the file at `path`.
+/// Returns an error if some error is encountered while deleting the file at `path`.
 ///
 /// # Examples
 ///
@@ -81,16 +90,17 @@ pub fn delete_folder<P: AsRef<Path>>(path: P) {
 ///
 /// // Create a file to delete later.
 /// let path: &str = "file_to_delete_1.txt";
-/// save_string_to_file("Hello, world!", path);
+/// save_string_to_file("Hello, world!", path)?;
 ///
 /// // Verify that the file exists.
 /// assert!(Path::new(path).exists());
 ///
 /// // Now delete the file.
-/// delete_file(path);
+/// delete_file(path)?;
 ///
 /// // Verify that the file no longer exists.
 /// assert!(!Path::new(path).exists());
+/// # Ok::<(), std::io::Error>(())
 /// ```
 ///
 /// ## Using a `Path` reference
@@ -101,23 +111,26 @@ pub fn delete_folder<P: AsRef<Path>>(path: P) {
 ///
 /// // Create a file to delete later.
 /// let path: &Path = Path::new("file_to_delete_2.txt");
-/// save_string_to_file("Hello, world!", path);
+/// save_string_to_file("Hello, world!", path)?;
 ///
 /// // Verify that the file exists.
 /// assert!(path.exists());
 ///
 /// // Now delete the file.
-/// delete_file(path);
+/// delete_file(path)?;
 ///
 /// // Verify that the file no longer exists.
 /// assert!(!path.exists());
+/// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn delete_file<P: AsRef<Path>>(path: P) {
+pub fn delete_file<P: AsRef<Path>>(path: P) -> io::Result<()> {
     let path = path.as_ref();
     if path.exists() {
-        std::fs::remove_file(path)
-            .unwrap_or_else(|_| panic!("Failed to delete file at '{}'.", path.display()));
+        std::fs::remove_file(path).map_err(|e| {
+            with_context(e, &format!("Failed to delete file at '{}'", path.display()))
+        })?;
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -159,16 +172,31 @@ mod tests {
             assert!(!file_path_buf.exists());
 
             // Create a file at the specified path.
-            save_string_to_file("Hello, world!", file_path);
+            save_string_to_file("Hello, world!", file_path).unwrap();
 
             // Verify that the file exists.
             assert!(file_path_buf.exists());
 
             // Now delete the file.
-            delete_file(file_path);
+            delete_file(file_path).unwrap();
 
             // Verify that the file no longer exists.
             assert!(!file_path_buf.exists());
         }
+    }
+
+    #[test]
+    fn test_delete_errors() {
+        let temp_dir = tempdir().unwrap();
+        let file_path = temp_dir.path().join("file.txt");
+        save_string_to_file("", &file_path).unwrap();
+
+        // Deleting the wrong type of entry is an error.
+        assert!(delete_file(temp_dir.path()).is_err());
+        assert!(delete_folder(&file_path).is_err());
+
+        // Deleting something that doesn't exist is not an error.
+        assert!(delete_file(temp_dir.path().join("missing")).is_ok());
+        assert!(delete_folder(temp_dir.path().join("missing")).is_ok());
     }
 }

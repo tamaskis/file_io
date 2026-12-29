@@ -5,6 +5,9 @@
 //! [docs-rs]: https://img.shields.io/badge/docs.rs-66c2a5?style=for-the-badge&labelColor=555555&logo=docs.rs
 //!
 //! Easy interfaces for file i/o.
+//!
+//! Fallible functions return a [`std::io::Result`] whose error message describes the operation that
+//! failed.
 
 // Linter setup.
 #![warn(missing_docs, clippy::all, clippy::pedantic, clippy::cargo)]
@@ -16,6 +19,7 @@ mod cd;
 mod copy;
 mod create;
 mod delete;
+mod error;
 mod list;
 mod load;
 mod modify;
