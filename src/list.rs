@@ -49,9 +49,11 @@ pub fn list_folder_contents<P: AsRef<Path>>(path: P) -> Vec<PathBuf> {
     let path = path.as_ref();
 
     // Ensure the path is a folder.
-    if !path.is_dir() {
-        panic!("The provided path is not a folder: {path:?}");
-    }
+    assert!(
+        path.is_dir(),
+        "The provided path is not a folder: {}",
+        path.display()
+    );
 
     // Read the folder entries into a vector.
     let mut entries = match std::fs::read_dir(path) {
@@ -59,7 +61,7 @@ pub fn list_folder_contents<P: AsRef<Path>>(path: P) -> Vec<PathBuf> {
             .filter_map(Result::ok)
             .map(|e| e.path())
             .collect::<Vec<PathBuf>>(),
-        Err(_) => panic!("Failed to read directory: {path:?}"),
+        Err(e) => panic!("Failed to read directory '{}': {e}", path.display()),
     };
 
     // Sort the entries alphabetically.

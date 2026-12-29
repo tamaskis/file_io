@@ -44,5 +44,6 @@ use std::path::Path;
 pub fn save_string_to_file<P: AsRef<Path>>(content: &str, path: P) {
     let path = path.as_ref();
     create_folder_for_file(path);
-    std::fs::write(path, content).unwrap_or_else(|_| panic!("Failed to write to file '{path:?}'."));
+    std::fs::write(path, content)
+        .unwrap_or_else(|_| panic!("Failed to write to file '{}'.", path.display()));
 }

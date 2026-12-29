@@ -56,7 +56,7 @@ pub fn delete_folder<P: AsRef<Path>>(path: P) {
     let path = path.as_ref();
     if path.exists() {
         std::fs::remove_dir_all(path)
-            .unwrap_or_else(|_| panic!("Failed to delete folder at '{path:?}'."));
+            .unwrap_or_else(|_| panic!("Failed to delete folder at '{}'.", path.display()));
     }
 }
 
@@ -116,7 +116,7 @@ pub fn delete_file<P: AsRef<Path>>(path: P) {
     let path = path.as_ref();
     if path.exists() {
         std::fs::remove_file(path)
-            .unwrap_or_else(|_| panic!("Failed to delete file at '{path:?}'."));
+            .unwrap_or_else(|_| panic!("Failed to delete file at '{}'.", path.display()));
     }
 }
 

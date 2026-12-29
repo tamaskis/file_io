@@ -7,19 +7,21 @@
 //! Easy interfaces for file i/o.
 
 // Linter setup.
-#![warn(missing_docs)]
+#![warn(missing_docs, clippy::all, clippy::pedantic, clippy::cargo)]
+#![deny(rustdoc::broken_intra_doc_links)]
+#![allow(clippy::multiple_crate_versions)]
 
 // Module declarations.
-pub(crate) mod cd;
-pub(crate) mod copy;
-pub(crate) mod create;
-pub(crate) mod delete;
-pub(crate) mod list;
-pub(crate) mod load;
-pub(crate) mod modify;
-pub(crate) mod path;
-pub(crate) mod print;
-pub(crate) mod save;
+mod cd;
+mod copy;
+mod create;
+mod delete;
+mod list;
+mod load;
+mod modify;
+mod path;
+mod print;
+mod save;
 
 // Re-exports.
 pub use cd::{CdGuard, cd};
@@ -38,4 +40,4 @@ pub use save::save_string_to_file;
 
 // Helper functions for unit testing.
 #[cfg(test)]
-pub(crate) mod test_utils;
+mod test_utils;

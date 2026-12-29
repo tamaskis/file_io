@@ -22,11 +22,15 @@ impl CdGuard {
     /// # Returns
     ///
     /// An instance of [`CdGuard`] that will restore the original directory when dropped.
+    ///
+    /// # Panics
+    ///
+    /// If `path` does not exist or cannot be accessed.
     pub fn new<P: AsRef<Path>>(path: P) -> Self {
         let path = path.as_ref();
         let original_cwd = get_cwd();
         std::env::set_current_dir(path)
-            .unwrap_or_else(|_| panic!("Failed to change directory to '{path:?}'."));
+            .unwrap_or_else(|_| panic!("Failed to change directory to '{}'.", path.display()));
         Self { original_cwd }
     }
 }
@@ -35,8 +39,12 @@ impl CdGuard {
 impl Drop for CdGuard {
     fn drop(&mut self) {
         let original_cwd = self.original_cwd.clone();
-        std::env::set_current_dir(&original_cwd)
-            .unwrap_or_else(|_| panic!("Failed to change directory to '{original_cwd:?}'."))
+        std::env::set_current_dir(&original_cwd).unwrap_or_else(|_| {
+            panic!(
+                "Failed to change directory to '{}'.",
+                original_cwd.display()
+            )
+        });
     }
 }
 

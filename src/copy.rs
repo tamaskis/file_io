@@ -49,8 +49,13 @@ pub fn copy_file<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) {
     let from = from.as_ref();
     let to = to.as_ref();
     create_folder_for_file(to);
-    std::fs::copy(from, to)
-        .unwrap_or_else(|_| panic!("Failed to copy file from '{from:?}' to '{to:?}'."));
+    std::fs::copy(from, to).unwrap_or_else(|_| {
+        panic!(
+            "Failed to copy file from '{}' to '{}'.",
+            from.display(),
+            to.display()
+        )
+    });
 }
 
 /// Copies a folder and its contents from one location to another.

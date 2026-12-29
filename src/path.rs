@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 ///
 /// let home: String = get_home();
 /// ```
+#[must_use]
 pub fn get_home() -> String {
     std::env::var("HOME").expect("HOME environment variable is not set.")
 }
@@ -39,6 +40,7 @@ pub fn get_home() -> String {
 ///
 /// let cwd: PathBuf = get_cwd();
 /// ```
+#[must_use]
 pub fn get_cwd() -> PathBuf {
     std::env::current_dir().expect("Failed to get the current working directory.")
 }
@@ -167,8 +169,7 @@ pub fn get_file_extension<P: AsRef<Path>>(path: P) -> String {
     path.as_ref()
         .extension()
         .and_then(|s| s.to_str())
-        .map(String::from)
-        .unwrap_or(String::from(""))
+        .map_or(String::new(), String::from)
 }
 
 /// Converts a path to a `PathBuf`.
